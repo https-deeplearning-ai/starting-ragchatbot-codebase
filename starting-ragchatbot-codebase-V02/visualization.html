@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{margin:0}</style>
+<title>Query Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+/* Layout: one wide node diagram on top, step caption + clickable step list below. A packet travels the real request path. */
+:root {
+  --bg: #EDF0EE;
+  --surface: #F8FAF9;
+  --ink: #15201D;
+  --muted: #5B6B66;
+  --line: #C3CDC9;
+  --signal: #0B7F6F;      /* request / forward */
+  --return: #B8650A;      /* response / tool result */
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #8FA19B; --line: #2B3A36;
+    --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #8FA19B; --line: #2B3A36;
+  --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 32px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 24px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 5vw, 44px); line-height: 1.05; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 8px 0 0; max-width: 56ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+button { font: 500 13px var(--font-mono); color: var(--ink); background: var(--surface); border: 0; padding: 9px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+button[aria-pressed="true"] { background: var(--signal); color: var(--bg); }
+.ctl { border: 1px solid var(--line); border-radius: 6px; }
+button:hover { filter: brightness(1.08); }
+button:focus-visible, .steps li:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.edge { stroke: var(--line); stroke-width: 2; fill: none; }
+.hot { stroke-width: 3; fill: none; stroke-linecap: round; }
+.node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: stroke .25s, fill .25s; }
+.node.on rect { stroke: var(--signal); stroke-width: 2.5; }
+.node.on.ret rect { stroke: var(--return); }
+.node .t { font: 700 14px var(--font-display); fill: var(--ink); }
+.node .s { font: 400 11px var(--font-mono); fill: var(--muted); }
+.lane { font: 500 10px var(--font-mono); fill: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
+.meter { display: flex; flex-wrap: wrap; gap: 24px; align-items: baseline; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.meter b { font: 700 28px var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.caption { display: grid; gap: 6px; min-height: 5.5em; }
+.caption h2 { font: 700 20px var(--font-display); margin: 0; }
+.caption p { margin: 0; max-width: 68ch; color: var(--muted); }
+code { font-family: var(--font-mono); font-size: .88em; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 14px; min-width: 0; }
+.steps li .n { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps li[aria-current="step"] { border-color: var(--signal); background: var(--surface); }
+.steps li.ret[aria-current="step"] { border-color: var(--return); }
+.steps li.done { color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Anatomy of a question</h1>
+      <p class="sub">Follow one query through the course-materials chatbot: from the browser, through FastAPI and Claude, into ChromaDB and back.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Question type">
+        <button id="m-course" aria-pressed="true">Course question</button>
+        <button id="m-general" aria-pressed="false">General question</button>
+      </div>
+      <button class="ctl" id="prev" aria-label="Previous step">&larr;</button>
+      <button class="ctl" id="play" aria-label="Play or pause">Pause</button>
+      <button class="ctl" id="next" aria-label="Next step">&rarr;</button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <svg id="svg" viewBox="0 0 1000 440" role="img" aria-label="Diagram of the request path through the RAG chatbot">
+      <text class="lane" x="24" y="34">Client</text>
+      <text class="lane" x="195" y="34">Backend</text>
+      <text class="lane" x="790" y="34">External</text>
+      <g id="edges"></g>
+      <g id="hot"></g>
+      <circle id="packet" r="7" cx="-20" cy="-20" fill="var(--signal)"></circle>
+      <g id="nodes"></g>
+    </svg>
+  </div>
+
+  <div class="meter" aria-live="polite">
+    <span><b id="calls">0</b>Claude API calls</span>
+    <span><b id="stepno">1</b>of <span id="steptotal">13</span> steps</span>
+  </div>
+
+  <div class="caption" aria-live="polite"><h2 id="ct"></h2><p id="cd"></p></div>
+  <ol class="steps" id="list"></ol>
+</div>
+
+<script>
+const N = {
+  browser: { x: 90,  y: 120, t: "Browser",       s: "frontend/script.js" },
+  app:     { x: 265, y: 120, t: "FastAPI",        s: "backend/app.py" },
+  rag:     { x: 440, y: 120, t: "RAGSystem",      s: "rag_system.py" },
+  gen:     { x: 615, y: 120, t: "AIGenerator",    s: "ai_generator.py" },
+  claude:  { x: 880, y: 120, t: "Claude API",     s: "tool_choice: auto" },
+  session: { x: 440, y: 320, t: "SessionManager", s: "in-memory, 2 exchanges" },
+  tools:   { x: 615, y: 320, t: "CourseSearchTool", s: "search_tools.py" },
+  vector:  { x: 880, y: 320, t: "VectorStore",    s: "ChromaDB, MiniLM" },
+};
+const W = 138, H = 56;
+const links = [["browser","app"],["app","rag"],["rag","gen"],["gen","claude"],["rag","session"],["gen","tools"],["tools","vector"]];
+
+// kind: "fwd" or "ret" (colour); o: lane offset so returns run beside requests
+const STEPS = [
+  { a:"browser", b:"app", k:"fwd", o:-9, h:"POST /api/query", d:"The page sends <code>{query, session_id}</code>. If there is no session id yet, <code>app.py</code> creates one." },
+  { a:"app", b:"rag", k:"fwd", o:-9, h:"RAGSystem.query", d:"The app hands the question to <code>RAGSystem</code>, which wraps it in a prompt for the model." },
+  { a:"rag", b:"session", k:"fwd", o:-9, h:"Read chat history", d:"The last 2 exchanges (4 messages) are fetched and later injected into the system prompt as plain text." },
+  { a:"session", b:"rag", k:"ret", o:9, h:"History returned", d:"History comes back as text. It is lost whenever the server restarts." },
+  { a:"rag", b:"gen", k:"fwd", o:-9, h:"generate_response", d:"<code>AIGenerator</code> builds the request with the <code>search_course_content</code> tool definition attached." },
+  { a:"gen", b:"claude", k:"fwd", o:-9, c:1, h:"Claude call #1", d:"Temperature 0, max 800 tokens. Claude decides whether the question needs the course materials.", g:"Claude answers directly. A general question costs one API call." },
+  { a:"claude", b:"gen", k:"ret", o:9, h:"stop_reason: tool_use", d:"Claude asks for a search with a query, an optional course name and an optional lesson number.", g:"stop_reason is end_turn. The answer text comes straight back, so the search steps are skipped.", gen:true },
+  { a:"gen", b:"tools", k:"fwd", o:-9, c:0, h:"Run the tool", d:"<code>ToolManager</code> executes <code>CourseSearchTool</code> with Claude's arguments.", cs:true },
+  { a:"tools", b:"vector", k:"fwd", o:-9, h:"VectorStore.search", d:"Two steps. The course name is matched to an exact title in <code>course_catalog</code>, then the top 5 chunks come from <code>course_content</code>, filtered by title and lesson.", cs:true },
+  { a:"vector", b:"tools", k:"ret", o:9, h:"Chunks returned", d:"Each chunk carries its course and lesson as a prefix. The tool records <code>{text, url}</code> sources, with the lesson video link looked up separately.", cs:true },
+  { a:"tools", b:"gen", k:"ret", o:9, h:"Tool result", d:"The chunk text goes back to the generator. Source links stay out of what Claude sees.", cs:true },
+  { a:"gen", b:"claude", k:"fwd", o:-9, c:1, h:"Claude call #2", d:"Same conversation plus the tool result, this time without tools, so Claude can only write the answer.", cs:true },
+  { a:"claude", b:"gen", k:"ret", o:9, h:"Final answer", d:"Claude writes the answer from the retrieved chunks.", cs:true },
+  { a:"gen", b:"rag", k:"ret", o:9, h:"Answer and sources", d:"<code>RAGSystem</code> collects <code>last_sources</code>, resets them, and saves the exchange to the session.", g:"RAGSystem saves the exchange to the session. There are no sources for a general question." },
+  { a:"rag", b:"app", k:"ret", o:9, h:"Back to the app", d:"<code>RAGSystem</code> returns the answer with its sources." },
+  { a:"app", b:"browser", k:"ret", o:9, h:"JSON to the browser", d:"The page renders the answer and shows each source as a link that opens in a new tab." },
+];
+
+const ns = "http://www.w3.org/2000/svg";
+const el = (n, at = {}, p) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; };
+const $ = id => document.getElementById(id);
+
+links.forEach(([a, b]) => el("line", { class: "edge", x1: N[a].x, y1: N[a].y, x2: N[b].x, y2: N[b].y }, $("edges")));
+const nodeEls = {};
+for (const id in N) {
+  const n = N[id], g = el("g", { class: "node" }, $("nodes"));
+  el("rect", { x: n.x - W/2, y: n.y - H/2, width: W, height: H, rx: 8 }, g);
+  const t = el("text", { class: "t", x: n.x, y: n.y - 4, "text-anchor": "middle" }, g); t.textContent = n.t;
+  const s = el("text", { class: "s", x: n.x, y: n.y + 14, "text-anchor": "middle" }, g); s.textContent = n.s;
+  nodeEls[id] = g;
+}
+
+let mode = "course", seq = [], idx = 0, calls = 0, playing = true, raf = 0, timer = 0, token = 0;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (reduced) playing = false;
+
+function build() {
+  seq = STEPS.filter(s => mode === "course" || !s.cs);
+  $("steptotal").textContent = seq.length;
+  const ol = $("list"); ol.innerHTML = "";
+  seq.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.tabIndex = 0; li.className = s.k === "ret" ? "ret" : "";
+    li.innerHTML = `<span class="n">${String(i + 1).padStart(2, "0")}</span><span>${s.h}</span>`;
+    li.onclick = () => go(i); li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(i); } };
+    ol.appendChild(li);
+  });
+}
+const text = (s) => (mode === "general" && s.g) ? s.g : s.d;
+const head = (s) => (mode === "general" && s.gen) ? "Answer returned" : s.h;
+const callsUpTo = i => seq.slice(0, i + 1).filter(s => s.c !== undefined && s.a === "gen" && s.b === "claude").length;
+
+function pathFor(s) {
+  const A = N[s.a], B = N[s.b], horiz = A.y === B.y;
+  const dx = horiz ? 0 : s.o, dy = horiz ? s.o : 0;
+  return { x1: A.x + dx, y1: A.y + dy, x2: B.x + dx, y2: B.y + dy };
+}
+
+function show(i) {
+  const s = seq[i], p = pathFor(s), col = s.k === "ret" ? "var(--return)" : "var(--signal)";
+  $("hot").innerHTML = "";
+  el("line", { class: "hot", x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, stroke: col }, $("hot"));
+  for (const id in nodeEls) nodeEls[id].setAttribute("class", "node");
+  nodeEls[s.a].setAttribute("class", "node on" + (s.k === "ret" ? " ret" : ""));
+  nodeEls[s.b].setAttribute("class", "node on" + (s.k === "ret" ? " ret" : ""));
+  $("packet").setAttribute("fill", col);
+  $("ct").textContent = head({ ...s, h: s.h, gen: s.gen });
+  $("cd").innerHTML = text(s);
+  $("stepno").textContent = i + 1;
+  $("calls").textContent = callsUpTo(i);
+  [...$("list").children].forEach((li, j) => {
+    li.removeAttribute("aria-current"); li.classList.toggle("done", j < i);
+    if (j === i) li.setAttribute("aria-current", "step");
+  });
+  return p;
+}
+
+function run(i) {
+  cancelAnimationFrame(raf); clearTimeout(timer);
+  idx = i;
+  const my = ++token, p = show(i), pk = $("packet");
+  const dur = reduced ? 0 : 950, t0 = performance.now();
+  const frame = now => {
+    if (my !== token) return;
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+    pk.setAttribute("cx", p.x1 + (p.x2 - p.x1) * e); pk.setAttribute("cy", p.y1 + (p.y2 - p.y1) * e);
+    if (t < 1) raf = requestAnimationFrame(frame);
+    else if (playing) timer = setTimeout(() => run((idx + 1) % seq.length), 1700);
+  };
+  raf = requestAnimationFrame(frame);
+}
+function go(i) { run((i + seq.length) % seq.length); }
+
+$("next").onclick = () => go(idx + 1);
+$("prev").onclick = () => go(idx - 1);
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; if (playing) go(idx); else clearTimeout(timer); };
+function setMode(m) {
+  mode = m; $("m-course").setAttribute("aria-pressed", m === "course"); $("m-general").setAttribute("aria-pressed", m === "general");
+  build(); run(0);
+}
+$("m-course").onclick = () => setMode("course");
+$("m-general").onclick = () => setMode("general");
+$("play").textContent = playing ? "Pause" : "Play";
+build(); run(0);
+</script>
+
+</body>
+</html>
