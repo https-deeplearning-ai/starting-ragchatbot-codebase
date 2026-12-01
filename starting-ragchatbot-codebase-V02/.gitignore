@@ -34,3 +34,6 @@ Thumbs.db
 
 # Playwright MCP session output
 .playwright-mcp/
+
+# Git worktrees for feature branches
+.trees/
