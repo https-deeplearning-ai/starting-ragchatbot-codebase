@@ -31,3 +31,6 @@ uploads/
 Thumbs.db
 # Generated CA bundle (run.sh)
 .certs/
+
+# Playwright MCP session output
+.playwright-mcp/
