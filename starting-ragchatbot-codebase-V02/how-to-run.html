@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{margin:0}</style>
+<title>Como Rodar o Chatbot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+/* Layout: a single vertical path from prerequisites to the open browser, with a status column for this machine. */
+:root {
+  --bg: #EDF0EE; --surface: #F8FAF9; --ink: #15201D; --muted: #55655F; --line: #C3CDC9;
+  --signal: #0B7F6F; --return: #B8650A;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #92A39D; --line: #2B3A36; --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #92A39D; --line: #2B3A36; --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 36px 56px; display: flex; flex-direction: column; gap: 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 700 clamp(28px, 6vw, 44px)/1.05 var(--font-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.lead { color: var(--muted); margin: 10px 0 0; max-width: 60ch; }
+.eyebrow { font: 500 12px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal); margin-bottom: 8px; }
+code { font-family: var(--font-mono); font-size: .86em; }
+.chain { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.step > * { min-width: 0; }
+.step h2 { font: 700 18px var(--font-display); margin: 0; }
+.step p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.cmd { display: block; margin-top: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 400 13px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ok { font: 500 12px var(--font-mono); color: var(--signal); border: 1px solid var(--signal); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.once { font: 500 12px var(--font-mono); color: var(--return); border: 1px solid var(--return); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.step.go { border-color: var(--signal); }
+.link { height: 26px; width: 2px; background: var(--line); margin-left: 28px; position: relative; }
+.link::after { content: ""; position: absolute; bottom: -1px; left: -4px; border: 5px solid transparent; border-top: 7px solid var(--line); border-bottom: 0; }
+.fork { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.fork > div { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--surface); min-width: 0; }
+.fork h3 { font: 700 15px var(--font-display); margin: 0 0 4px; }
+.fork p { margin: 0; font-size: 14px; color: var(--muted); }
+.note { color: var(--muted); font-size: 15px; max-width: 62ch; margin: 0; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Passo a passo</div>
+    <h1>Como rodar o chatbot</h1>
+    <p class="lead">Do zero até a página aberta no navegador. As etiquetas verdes mostram o que já está pronto neste computador.</p>
+  </header>
+
+  <div class="chain">
+    <div class="step">
+      <div><h2>1. Pré-requisitos</h2>
+        <p>Python 3.13 ou mais novo, o gerenciador <code>uv</code>, o Git Bash (no Windows) e uma chave da API da Anthropic.</p></div>
+      <span class="ok">Python 3.14.6 · uv 0.10.8</span>
+    </div>
+    <div class="link"></div>
+    <div class="step">
+      <div><h2>2. Instalar as dependências</h2>
+        <p>Cria a pasta <code>.venv</code> com ChromaDB, FastAPI, Anthropic SDK e sentence-transformers.</p>
+        <code class="cmd">uv sync</code></div>
+      <span class="ok">.venv existe</span>
+    </div>
+    <div class="link"></div>
+    <div class="step">
+      <div><h2>3. Configurar a chave</h2>
+        <p>Copie o modelo e coloque sua chave em <code>ANTHROPIC_API_KEY</code>. O arquivo <code>.env</code> fica na raiz do projeto.</p>
+        <code class="cmd">cp .env.example .env</code></div>
+      <span class="ok">chave definida</span>
+    </div>
+    <div class="link"></div>
+    <div class="step go">
+      <div><h2>4. Iniciar o servidor</h2>
+        <p>Abra o Git Bash na raiz do projeto. O script entra em <code>backend/</code> e inicia o uvicorn na porta 8000 com recarga automática.</p>
+        <code class="cmd">./run.sh</code>
+        <p>Equivale a: <code>cd backend &amp;&amp; uv run uvicorn app:app --reload --port 8000</code></p></div>
+    </div>
+    <div class="link"></div>
+    <div class="step">
+      <div><h2>5. A inicialização acontece sozinha</h2>
+        <p>O servidor carrega o modelo de embeddings e lê a pasta <code>docs/</code>. Espere aparecer a linha <code>Application startup complete</code>.</p></div>
+      <span class="once">1ª vez: baixa o modelo</span>
+    </div>
+    <div class="link"></div>
+    <div class="step go">
+      <div><h2>6. Abrir no navegador</h2>
+        <div class="fork" style="margin-top:10px">
+          <div><h3>http://localhost:8000</h3><p>A interface do chat.</p></div>
+          <div><h3>http://localhost:8000/docs</h3><p>A documentação interativa da API.</p></div>
+        </div></div>
+    </div>
+  </div>
+
+  <p class="note">Para parar o servidor, pressione <code>Ctrl+C</code> no terminal. O servidor precisa ser iniciado de dentro de <code>backend/</code>, que o <code>run.sh</code> já faz por você. As conversas ficam na memória e somem quando o servidor reinicia.</p>
+</div>
+
+</body>
+</html>

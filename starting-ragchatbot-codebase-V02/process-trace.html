@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{margin:0}</style>
+<title>Boot to Answer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+/* Layout: one long page in five phases, in the order the program runs. Each phase pairs a picture with the code that does it. */
+:root {
+  --bg: #EDF0EE;
+  --surface: #F8FAF9;
+  --ink: #15201D;
+  --muted: #55655F;
+  --line: #C3CDC9;
+  --signal: #0B7F6F;      /* request / forward / new data */
+  --return: #B8650A;      /* response / overlap / warning */
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #92A39D; --line: #2B3A36;
+    --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1513; --surface: #16201D; --ink: #E4ECE9; --muted: #92A39D; --line: #2B3A36;
+  --signal: #3FD0B8; --return: #F0A74A; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 36px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 56px; }
+h1 { font: 700 clamp(30px, 6vw, 52px)/1.04 var(--font-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font: 700 clamp(22px, 3.4vw, 30px)/1.15 var(--font-display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h3 { font: 700 15px var(--font-display); margin: 0 0 6px; }
+p { margin: 0; max-width: 66ch; }
+.lead { color: var(--muted); font-size: 18px; margin-top: 12px; }
+code, .code { font-family: var(--font-mono); font-size: .86em; }
+code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.eyebrow { font: 500 12px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal); }
+
+.stats { display: flex; flex-wrap: wrap; gap: 28px 40px; margin-top: 28px; }
+.stats div { display: flex; flex-direction: column; }
+.stats b { font: 700 38px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.stats span { font: 400 12px var(--font-mono); color: var(--muted); margin-top: 4px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+nav a { font: 500 13px var(--font-mono); color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--surface); }
+nav a:hover { border-color: var(--signal); }
+nav a:focus-visible, button:focus-visible, input:focus-visible, .steps li:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 16px; }
+.phase-head { display: flex; flex-direction: column; gap: 8px; }
+.when { font: 400 13px var(--font-mono); color: var(--muted); }
+
+/* flow rows */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.box { flex: 1 1 190px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.box.new { border-color: var(--signal); }
+.box.warn { border-color: var(--return); }
+.box .src { font: 400 11.5px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.box p { font-size: 14px; color: var(--muted); }
+.arrow { align-self: center; font: 500 18px var(--font-mono); color: var(--muted); flex: 0 0 auto; }
+.group { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.group > .gl { font: 500 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.cols > * { min-width: 0; }
+.rec { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.rec pre { margin: 0; font: 400 12px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.rec .k { color: var(--muted); }
+
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+svg { display: block; width: 100%; height: auto; }
+.stage svg.wide { min-width: 760px; }
+.edge { stroke: var(--line); stroke-width: 2; fill: none; }
+.hot { stroke-width: 3; fill: none; stroke-linecap: round; }
+.node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: stroke .25s; }
+.node.on rect { stroke: var(--signal); stroke-width: 2.5; }
+.node.on.ret rect { stroke: var(--return); }
+.node .t { font: 700 14px var(--font-display); fill: var(--ink); }
+.node .s { font: 400 11px var(--font-mono); fill: var(--muted); }
+.lane { font: 500 10px var(--font-mono); fill: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+button { font: 500 13px var(--font-mono); color: var(--ink); background: var(--surface); border: 0; padding: 9px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+button[aria-pressed="true"] { background: var(--signal); color: var(--bg); }
+.ctl { border: 1px solid var(--line); border-radius: 6px; }
+.meter { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; font: 400 13px var(--font-mono); color: var(--muted); }
+.meter b { font: 700 26px var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.caption { display: grid; gap: 8px; min-height: 8em; align-content: start; }
+.caption h3 { font-size: 19px; margin: 0; }
+.caption p { color: var(--muted); }
+.payload { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 400 12.5px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 4.6em; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 14px; min-width: 0; }
+.steps li .n { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps li[aria-current="step"] { border-color: var(--signal); background: var(--surface); }
+.steps li.ret[aria-current="step"] { border-color: var(--return); }
+.steps li.done { color: var(--muted); }
+
+/* chunk lab */
+.lab { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.sliders { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+.sliders label { display: flex; align-items: center; gap: 10px; font: 400 13px var(--font-mono); }
+.sliders input[type=range] { width: 180px; max-width: 100%; accent-color: var(--signal); }
+.sliders output { min-width: 3ch; font-variant-numeric: tabular-nums; color: var(--signal); }
+.labsvg { overflow-x: auto; }
+.labsvg svg { min-width: 640px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 400 12px var(--font-mono); color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 6px; }
+
+.finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.finds > div { border: 1px solid var(--return); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; background: var(--surface); }
+.finds p { font-size: 15px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Course Materials RAG System</div>
+    <h1 style="margin-top:10px">From boot to answer</h1>
+    <p class="lead">Everything that happens, in order, from typing <code>./run.sh</code> to a cited answer appearing in the chat. Every file name, number and quirk below comes from reading this codebase and its database.</p>
+    <div class="stats" aria-label="Facts about the loaded data">
+      <div><b>4</b><span>courses in the catalog</span></div>
+      <div><b>528</b><span>chunks stored</span></div>
+      <div><b>2</b><span>ChromaDB collections</span></div>
+      <div><b>1&ndash;2</b><span>Claude calls per question</span></div>
+    </div>
+    <nav aria-label="Phases">
+      <a href="#boot">1 Boot</a><a href="#ingest">2 Load the courses</a><a href="#page">3 Open the page</a><a href="#ask">4 Ask a question</a><a href="#answer">5 Show the answer</a><a href="#finds">Found while tracing</a>
+    </nav>
+  </header>
+
+  <!-- 1 BOOT -->
+  <section id="boot">
+    <div class="phase-head">
+      <div class="eyebrow">Phase 1 &middot; once per server start</div>
+      <h2>The server builds its parts</h2>
+      <p class="when">run.sh &rarr; uvicorn &rarr; app.py &rarr; RAGSystem.__init__</p>
+    </div>
+    <div class="flow">
+      <div class="box"><h3>run.sh</h3><span class="src">run.sh</span><p>Moves into <code>backend/</code> so paths like <code>../docs</code> and <code>./chroma_db</code> resolve. Clears <code>SSLKEYLOGFILE</code> first.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>uvicorn app:app</h3><span class="src">port 8000, --reload</span><p>Imports <code>app.py</code>, which creates the FastAPI app, adds CORS, and calls <code>RAGSystem(config)</code> at import time.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box new"><h3>RAGSystem</h3><span class="src">rag_system.py:13</span><p>Builds five parts, shown below, and wires them together.</p></div>
+    </div>
+    <div class="group">
+      <div class="gl">What RAGSystem.__init__ creates</div>
+      <div class="cols">
+        <div class="box"><h3>DocumentProcessor</h3><span class="src">chunk size 800, overlap 100</span><p>Reads and splits course files.</p></div>
+        <div class="box"><h3>VectorStore</h3><span class="src">opens ./chroma_db</span><p>Loads the <code>all-MiniLM-L6-v2</code> embedding model (downloaded on first run) and opens two collections: <code>course_catalog</code> and <code>course_content</code>.</p></div>
+        <div class="box"><h3>AIGenerator</h3><span class="src">claude-sonnet-5-5, max_tokens 800</span><p>Holds the Anthropic client and the system prompt.</p></div>
+        <div class="box"><h3>SessionManager</h3><span class="src">MAX_HISTORY = 2</span><p>An empty dict of conversations, kept in memory.</p></div>
+        <div class="box"><h3>ToolManager + CourseSearchTool</h3><span class="src">search_tools.py</span><p>Registers <code>search_course_content</code> so Claude can call it later.</p></div>
+      </div>
+    </div>
+    <p class="muted">Last step of boot: FastAPI fires <code>startup_event</code> (<code>app.py:98</code>), which calls <code>add_course_folder("../docs")</code>. That leads to phase 2.</p>
+  </section>
+
+  <!-- 2 INGEST -->
+  <section id="ingest">
+    <div class="phase-head">
+      <div class="eyebrow">Phase 2 &middot; once per server start, additive</div>
+      <h2>Course files become searchable chunks</h2>
+      <p class="when">add_course_folder &rarr; process_course_document &rarr; VectorStore.add_*</p>
+    </div>
+    <div class="flow">
+      <div class="box"><h3>Read</h3><span class="src">document_processor.py:13</span><p>Every <code>.txt</code>, <code>.pdf</code> or <code>.docx</code> in <code>docs/</code> is opened as UTF-8 text, so only <code>.txt</code> gives usable content.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>Parse the header</h3><span class="src">lines 1&ndash;3</span><p><code>Course Title:</code>, <code>Course Link:</code>, <code>Course Instructor:</code>. The title becomes the course's ID.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>Split by lesson</h3><span class="src">regex <code>Lesson N:</code></span><p>Each lesson's optional <code>Lesson Link:</code> line is captured and kept out of the text.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>Chunk</h3><span class="src">chunk_text, line 25</span><p>Sentences are packed up to 800 characters, and the next chunk starts about 100 characters back. Try it below.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box new"><h3>Store</h3><span class="src">skip if title exists</span><p>New titles are written to both collections. Chroma embeds each text with MiniLM as it is added.</p></div>
+    </div>
+    <p class="muted">On this machine the catalog already holds all four titles, so each restart parses the four files again and then prints &ldquo;Course already exists&hellip; skipping&rdquo; for every one. Edited files are never re-ingested.</p>
+
+    <div class="lab">
+      <div>
+        <h3>Chunk lab</h3>
+        <p class="muted" style="font-size:15px">The same sentence-packing and overlap logic as <code>chunk_text</code>, run on 28 sample sentences. The top strip is the lesson, one block per sentence, width equal to its length in characters. Each row below is one chunk.</p>
+      </div>
+      <div class="sliders">
+        <label for="size">Chunk size <input id="size" type="range" min="150" max="800" step="10" value="800"><output id="sizeo">800</output></label>
+        <label for="ovl">Overlap <input id="ovl" type="range" min="0" max="300" step="10" value="100"><output id="ovlo">100</output></label>
+        <button class="ctl" id="reset">Use the real settings (800 / 100)</button>
+      </div>
+      <div class="labsvg"><svg id="lab" role="img" aria-label="Chunks drawn over the sentence strip"></svg></div>
+      <div class="legend">
+        <span><i style="background:var(--signal)"></i>chunk</span>
+        <span><i style="background:var(--return)"></i>text shared with the previous chunk</span>
+        <span><i style="border:1.5px dashed var(--return)"></i>redundant: fully inside the previous chunk</span>
+      </div>
+      <p id="labnote" class="muted" style="font-size:15px"></p>
+    </div>
+
+    <div class="cols">
+      <div class="rec">
+        <h3>course_catalog &middot; 4 records</h3>
+        <pre><span class="k">id        </span>Building Towards Computer Use with Anthropic
+<span class="k">text      </span>(the title again, this is what gets embedded)
+<span class="k">metadata  </span>title, instructor, course_link,
+          lesson_count, lessons_json
+          (lesson number, title and link per lesson)</pre>
+        <p class="muted" style="font-size:14px">Used to turn a loose name like &ldquo;MCP&rdquo; into an exact title, and to look up lesson links.</p>
+      </div>
+      <div class="rec">
+        <h3>course_content &middot; 528 records</h3>
+        <pre><span class="k">id        </span>Building_Towards_Computer_Use_with_Anthropic_0
+<span class="k">text      </span>Lesson 0 content: Welcome to Building
+          Toward Computer Use with Anthropic. Built in&hellip;
+<span class="k">metadata  </span>course_title, lesson_number, chunk_index</pre>
+        <p class="muted" style="font-size:14px">The actual teaching text. Searches filter on <code>course_title</code> and <code>lesson_number</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 PAGE -->
+  <section id="page">
+    <div class="phase-head">
+      <div class="eyebrow">Phase 3 &middot; every time someone opens the site</div>
+      <h2>The browser loads the chat page</h2>
+      <p class="when">GET / &rarr; index.html &rarr; script.js &rarr; GET /api/courses</p>
+    </div>
+    <div class="flow">
+      <div class="box"><h3>GET /</h3><span class="src">app.py:129</span><p><code>StaticFiles(directory="../frontend", html=True)</code> serves <code>index.html</code>, <code>script.js</code> and <code>style.css</code>. It is mounted last, so the <code>/api</code> routes win.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>createNewSession</h3><span class="src">script.js:179</span><p>Sets <code>currentSessionId = null</code> and shows the welcome message. No server call yet, so no session exists.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box new"><h3>loadCourseStats</h3><span class="src">script.js:202</span><p><code>GET /api/courses</code> returns the count and titles from the catalog. The sidebar fills in with the four courses.</p></div>
+    </div>
+  </section>
+
+  <!-- 4 ASK -->
+  <section id="ask">
+    <div class="phase-head">
+      <div class="eyebrow">Phase 4 &middot; every question</div>
+      <h2>One question, step by step</h2>
+      <p class="when">sendMessage &rarr; /api/query &rarr; RAGSystem.query &rarr; Claude &rarr; search &rarr; Claude</p>
+    </div>
+    <p class="muted">Claude decides whether to search. Switch the question type to see both paths. The payload box shows example values for the selected step.</p>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Question type">
+        <button id="m-course" aria-pressed="true">Course question</button>
+        <button id="m-general" aria-pressed="false">General question</button>
+      </div>
+      <button class="ctl" id="prev" aria-label="Previous step">&larr;</button>
+      <button class="ctl" id="play" aria-label="Play or pause">Pause</button>
+      <button class="ctl" id="next" aria-label="Next step">&rarr;</button>
+    </div>
+
+    <div class="stage">
+      <svg id="svg" class="wide" viewBox="0 0 1000 440" role="img" aria-label="Diagram of the request path through the RAG chatbot">
+        <text class="lane" x="24" y="34">Client</text>
+        <text class="lane" x="195" y="34">Backend</text>
+        <text class="lane" x="790" y="34">External</text>
+        <g id="edges"></g><g id="hot"></g>
+        <circle id="packet" r="7" cx="-20" cy="-20" fill="var(--signal)"></circle>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+
+    <div class="meter" aria-live="polite">
+      <span><b id="calls">0</b>Claude API calls so far</span>
+      <span><b id="stepno">1</b>of <span id="steptotal">0</span> steps</span>
+    </div>
+    <div class="caption" aria-live="polite"><h3 id="ct"></h3><p id="cd"></p></div>
+    <pre class="payload" id="payload"></pre>
+    <ol class="steps" id="list"></ol>
+
+    <div class="group">
+      <div class="gl">Inside the search step: two lookups, not one</div>
+      <div class="flow">
+        <div class="box"><h3>1 &middot; Name to title</h3><span class="src">vector_store.py:102</span><p>The <code>course_name</code> Claude passed (say &ldquo;MCP&rdquo;) is looked up in <code>course_catalog</code>. The single closest match gives the exact title. No match returns &ldquo;No course found&rdquo;.</p></div>
+        <span class="arrow">&rarr;</span>
+        <div class="box"><h3>2 &middot; Build a filter</h3><span class="src">vector_store.py:118</span><p>Title and lesson number become a Chroma <code>where</code> clause, joined with <code>$and</code> when both are given.</p></div>
+        <span class="arrow">&rarr;</span>
+        <div class="box new"><h3>3 &middot; Top 5 chunks</h3><span class="src">MAX_RESULTS = 5</span><p>The query text is embedded and the five nearest chunks inside the filter come back.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ANSWER -->
+  <section id="answer">
+    <div class="phase-head">
+      <div class="eyebrow">Phase 5 &middot; back in the browser</div>
+      <h2>The answer and its sources appear</h2>
+      <p class="when">QueryResponse &rarr; script.js addMessage</p>
+    </div>
+    <div class="flow">
+      <div class="box"><h3>JSON arrives</h3><span class="src">app.py:73</span><p><code>{answer, sources, session_id}</code>. On the first question the page stores the new <code>session_id</code> so later questions share history.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box"><h3>Render the text</h3><span class="src">script.js:125</span><p>The answer goes through <code>marked.parse</code>, so Markdown becomes formatting. Your own message is escaped instead.</p></div>
+      <span class="arrow">&rarr;</span>
+      <div class="box new"><h3>Sources list</h3><span class="src">script.js:141</span><p>A collapsible &ldquo;Sources&rdquo; line. A source with an <code>http(s)</code> link opens the lesson in a new tab.</p></div>
+    </div>
+    <p class="muted">Meanwhile on the server, <code>SessionManager</code> keeps only the last 2 exchanges (4 messages) per session. A server restart clears all of them, and <strong>New Chat</strong> sends <code>DELETE /api/sessions/{id}</code> for the old one.</p>
+  </section>
+
+  <!-- FINDS -->
+  <section id="finds">
+    <div class="phase-head">
+      <div class="eyebrow">Worth knowing</div>
+      <h2>Three things I found while tracing</h2>
+    </div>
+    <div class="finds">
+      <div>
+        <h3>Repeated chunks at the end of lessons</h3>
+        <p>After the last chunk of a lesson, the overlap step walks back and builds smaller chunks from the same tail. I re-ran the processor on <code>docs/</code>: at least 27 of the 528 chunks sit entirely inside the chunk before them. Try a short last sentence in the chunk lab. Duplicates can take up some of the 5 search slots.</p>
+      </div>
+      <div>
+        <h3>Chunks are labeled two different ways</h3>
+        <p>In <code>document_processor.py</code>, earlier lessons label only their first chunk (<code>Lesson N content:</code>, line 186). The final lesson of each course labels every chunk with the course title too (line 234). The embedded text differs, which can change what matches.</p>
+      </div>
+      <div>
+        <h3>The no-cache file server is not used</h3>
+        <p><code>DevStaticFiles</code> is defined at <code>app.py:117</code> but the mount at line 129 uses plain <code>StaticFiles</code>. Browsers may keep serving an old <code>script.js</code> after you edit it.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ns = "http://www.w3.org/2000/svg";
+const el = (n, at = {}, p) => { const e = document.createElementNS(ns, n); for (const k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; };
+
+/* ---------- Chunk lab: a port of DocumentProcessor.chunk_text ---------- */
+const LENS = [54,98,14,15,76,84,66,120,58,31,142,90,47,110,73,39,128,62,95,51,84,70,36,118,57,30,22,41];
+function chunk(L, C, O) {
+  const n = L.length, out = []; let i = 0;
+  while (i < n) {
+    const cur = []; let size = 0;
+    for (let j = i; j < n; j++) {
+      const add = L[j] + (cur.length ? 1 : 0);
+      if (size + add > C && cur.length) break;
+      cur.push(j); size += add;
+    }
+    if (cur.length) {
+      out.push([i, i + cur.length - 1]);
+      if (O > 0) {
+        let os = 0, on = 0;
+        for (let k = cur.length - 1; k >= 0; k--) {
+          const sl = L[cur[k]] + (k < cur.length - 1 ? 1 : 0);
+          if (os + sl <= O) { os += sl; on++; } else break;
+        }
+        i = Math.max(i + cur.length - on, i + 1);
+      } else i += cur.length;
+    } else i++;
+  }
+  return out;
+}
+const off = []; { let t = 0; LENS.forEach(l => { off.push(t); t += l + 1; }); }
+const TOTAL = off[off.length - 1] + LENS[LENS.length - 1];
+function drawLab() {
+  const C = +$("size").value, O = +$("ovl").value;
+  $("sizeo").textContent = C; $("ovlo").textContent = O;
+  const chunks = chunk(LENS, C, O), svg = $("lab");
+  const X0 = 70, XW = 910, sc = XW / TOTAL, rowH = 24, top = 44;
+  const H = top + chunks.length * rowH + 14;
+  svg.setAttribute("viewBox", `0 0 1000 ${H}`); svg.innerHTML = "";
+  const tx = (x, y, s, a = {}) => { const t = el("text", { x, y, "font-family": "var(--font-mono)", "font-size": 11, fill: "var(--muted)", ...a }, svg); t.textContent = s; };
+  tx(0, 26, "lesson");
+  LENS.forEach((l, k) => el("rect", { x: X0 + off[k] * sc, y: 12, width: Math.max(1, l * sc - 1.5), height: 22, rx: 2, fill: "var(--line)" }, svg));
+  let redundant = 0;
+  chunks.forEach(([a, b], r) => {
+    const y = top + r * rowH, x1 = X0 + off[a] * sc, x2 = X0 + (off[b] + LENS[b]) * sc;
+    const prev = chunks[r - 1], red = prev && a >= prev[0] && b <= prev[1];
+    if (red) redundant++;
+    tx(0, y + 14, "chunk " + (r + 1));
+    el("rect", { x: x1, y, width: x2 - x1, height: 18, rx: 3, fill: red ? "none" : "var(--signal)", stroke: red ? "var(--return)" : "none", "stroke-width": 1.5, "stroke-dasharray": red ? "4 3" : "" }, svg);
+    if (prev && !red && a <= prev[1]) {
+      const ox2 = X0 + (off[prev[1]] + LENS[prev[1]]) * sc;
+      el("rect", { x: x1, y, width: Math.max(0, Math.min(ox2, x2) - x1), height: 18, rx: 3, fill: "var(--return)" }, svg);
+    }
+    const chars = off[b] + LENS[b] - off[a];
+    tx(x2 + 6 > 930 ? x1 - 6 : x2 + 6, y + 13, chars + " ch" + (red ? " (redundant)" : ""), { "text-anchor": x2 + 6 > 930 ? "end" : "start", fill: red ? "var(--return)" : "var(--muted)" });
+  });
+  $("labnote").textContent = `${chunks.length} chunks from ${LENS.length} sentences (${TOTAL} characters)` +
+    (redundant ? `, ${redundant} of them redundant. They are repeated text that still gets embedded and stored.` : ", none redundant at these settings.");
+}
+$("size").oninput = $("ovl").oninput = drawLab;
+$("reset").onclick = () => { $("size").value = 800; $("ovl").value = 100; drawLab(); };
+drawLab();
+
+/* ---------- Query flow ---------- */
+const N = {
+  browser: { x: 90,  y: 120, t: "Browser",       s: "frontend/script.js" },
+  app:     { x: 265, y: 120, t: "FastAPI",        s: "backend/app.py" },
+  rag:     { x: 440, y: 120, t: "RAGSystem",      s: "rag_system.py" },
+  gen:     { x: 615, y: 120, t: "AIGenerator",    s: "ai_generator.py" },
+  claude:  { x: 880, y: 120, t: "Claude API",     s: "tool_choice: auto" },
+  session: { x: 440, y: 320, t: "SessionManager", s: "in-memory, 2 exchanges" },
+  tools:   { x: 615, y: 320, t: "CourseSearchTool", s: "search_tools.py" },
+  vector:  { x: 880, y: 320, t: "VectorStore",    s: "ChromaDB, MiniLM" },
+};
+const W = 138, H = 56;
+const links = [["browser","app"],["app","rag"],["rag","gen"],["gen","claude"],["rag","session"],["gen","tools"],["tools","vector"]];
+const STEPS = [
+  { a:"browser", b:"app", k:"fwd", o:-9, h:"POST /api/query", d:"The page sends the question and its session id. On the first question the id is <code>null</code>, so <code>app.py</code> asks <code>SessionManager</code> for a new one (<code>session_1</code>, <code>session_2</code>, and so on).",
+    p:'POST /api/query\n{"query": "What does lesson 2 of the MCP course cover?",\n "session_id": null}' },
+  { a:"app", b:"rag", k:"fwd", o:-9, h:"RAGSystem.query", d:"The app calls <code>rag_system.query(query, session_id)</code>. The question is wrapped as <code>Answer this question about course materials: &hellip;</code>.",
+    p:'prompt = "Answer this question about course materials: What does lesson 2 of the MCP course cover?"' },
+  { a:"rag", b:"session", k:"fwd", o:-9, h:"Read chat history", d:"The last exchanges for this session are fetched. A new session has none.", p:'get_conversation_history("session_1")' },
+  { a:"session", b:"rag", k:"ret", o:9, h:"History returned", d:"History comes back as plain text, or <code>None</code> for a new conversation.", p:'"User: ...\\nAssistant: ..."   (up to 4 messages)   or   None' },
+  { a:"rag", b:"gen", k:"fwd", o:-9, h:"generate_response", d:"<code>AIGenerator</code> builds the request: the system prompt, with history appended as plain text, plus the one tool definition.",
+    p:'system  = SYSTEM_PROMPT + "\\n\\nPrevious conversation:\\n" + history\ntools   = [search_course_content]\ntool_choice = {"type": "auto"}\nmax_tokens  = 800' },
+  { a:"gen", b:"claude", k:"fwd", o:-9, c:1, h:"Claude call #1", d:"Claude reads the question and decides whether the course materials are needed. The system prompt tells it to search only for course-specific questions, once at most.", g:"Claude decides this is general knowledge and answers directly. A general question costs one API call.",
+    p:'client.messages.create(model="claude-sonnet-5-5",\n  messages=[{"role": "user", "content": prompt}], ...)' },
+  { a:"claude", b:"gen", k:"ret", o:9, h:"stop_reason: tool_use", d:"Claude replies with a request to run the search, not an answer.", g:"The stop reason is <code>end_turn</code>, so <code>generate_response</code> returns the text right away and the search steps are skipped.", gen:true,
+    p:'{"type": "tool_use", "name": "search_course_content",\n "input": {"query": "lesson 2 content", "course_name": "MCP", "lesson_number": 2}}' },
+  { a:"gen", b:"tools", k:"fwd", o:-9, h:"Run the tool", d:"<code>_handle_tool_execution</code> hands each <code>tool_use</code> block to <code>ToolManager.execute_tool</code>, which runs <code>CourseSearchTool.execute</code>.", cs:true,
+    p:'tool_manager.execute_tool("search_course_content",\n  query="lesson 2 content", course_name="MCP", lesson_number=2)' },
+  { a:"tools", b:"vector", k:"fwd", o:-9, h:"VectorStore.search", d:"Two lookups. The name resolves to an exact title in <code>course_catalog</code>, then <code>course_content</code> is searched inside that title and lesson.", cs:true,
+    p:'catalog.query("MCP", n_results=1)\n  -> "MCP: Build Rich-Context AI Apps with Anthropic"\ncontent.query("lesson 2 content", n_results=5,\n  where={"$and": [{"course_title": ...}, {"lesson_number": 2}]})' },
+  { a:"vector", b:"tools", k:"ret", o:9, h:"Chunks returned", d:"Up to five chunks come back with their metadata. The tool also records each lesson as a source and looks up its video link in the catalog.", cs:true,
+    p:'documents[0..4], metadatas[0..4]\nsources = [{"text": "MCP: Build Rich-Context AI Apps with Anthropic - Lesson 2",\n            "url": "https://learn.deeplearning.ai/..."}]' },
+  { a:"tools", b:"gen", k:"ret", o:9, h:"Tool result", d:"The chunks are joined into one text block, each under a header like <code>[Course - Lesson 2]</code>. Source links stay out of this text, so Claude never sees them.", cs:true,
+    p:'"[MCP: Build Rich-Context AI Apps with Anthropic - Lesson 2]\\nCourse MCP: ... Lesson 2 content: ...\\n\\n[...]"' },
+  { a:"gen", b:"claude", k:"fwd", o:-9, c:1, h:"Claude call #2", d:"The conversation now holds the question, Claude's tool request, and the tool result. This call is sent without tools, so Claude can only write the answer.", cs:true,
+    p:'messages = [\n  {"role": "user", "content": prompt},\n  {"role": "assistant", "content": [tool_use block]},\n  {"role": "user", "content": [{"type": "tool_result", ...}]}]\n(no "tools" key)' },
+  { a:"claude", b:"gen", k:"ret", o:9, h:"Final answer", d:"Claude writes a short answer from the retrieved text. <code>_extract_text</code> joins its text blocks.", cs:true, p:'"Lesson 2 covers ... "' },
+  { a:"gen", b:"rag", k:"ret", o:9, h:"Answer and sources", d:"<code>RAGSystem</code> reads the tool's recorded sources, resets them, and saves the question and answer to the session.", g:"<code>RAGSystem</code> saves the exchange to the session. No tool ran, so the sources list is empty.",
+    p:'sources = tool_manager.get_last_sources()\ntool_manager.reset_sources()\nsession_manager.add_exchange(session_id, query, response)' },
+  { a:"rag", b:"app", k:"ret", o:9, h:"Back to the app", d:"<code>query()</code> returns the answer and the sources to the route handler.", p:'return response, sources' },
+  { a:"app", b:"browser", k:"ret", o:9, h:"JSON to the browser", d:"The route returns a <code>QueryResponse</code>. The page renders it, which is phase 5.", p:'{"answer": "...", "sources": [{"text": "...", "url": "..."}], "session_id": "session_1"}' },
+];
+links.forEach(([a, b]) => el("line", { class: "edge", x1: N[a].x, y1: N[a].y, x2: N[b].x, y2: N[b].y }, $("edges")));
+const nodeEls = {};
+for (const id in N) {
+  const n = N[id], g = el("g", { class: "node" }, $("nodes"));
+  el("rect", { x: n.x - W/2, y: n.y - H/2, width: W, height: H, rx: 8 }, g);
+  el("text", { class: "t", x: n.x, y: n.y - 4, "text-anchor": "middle" }, g).textContent = n.t;
+  el("text", { class: "s", x: n.x, y: n.y + 14, "text-anchor": "middle" }, g).textContent = n.s;
+  nodeEls[id] = g;
+}
+let mode = "course", seq = [], idx = 0, playing = true, raf = 0, timer = 0, token = 0;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (reduced) playing = false;
+function build() {
+  seq = STEPS.filter(s => mode === "course" || !s.cs);
+  $("steptotal").textContent = seq.length;
+  const ol = $("list"); ol.innerHTML = "";
+  seq.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.tabIndex = 0; li.className = s.k === "ret" ? "ret" : "";
+    li.innerHTML = `<span class="n">${String(i + 1).padStart(2, "0")}</span><span>${s.h}</span>`;
+    li.onclick = () => go(i);
+    li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(i); } };
+    ol.appendChild(li);
+  });
+}
+const callsUpTo = i => seq.slice(0, i + 1).filter(s => s.c !== undefined).length;
+function pathFor(s) {
+  const A = N[s.a], B = N[s.b], horiz = A.y === B.y, dx = horiz ? 0 : s.o, dy = horiz ? s.o : 0;
+  return { x1: A.x + dx, y1: A.y + dy, x2: B.x + dx, y2: B.y + dy };
+}
+function show(i) {
+  const s = seq[i], p = pathFor(s), col = s.k === "ret" ? "var(--return)" : "var(--signal)", gen = mode === "general";
+  $("hot").innerHTML = "";
+  el("line", { class: "hot", x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, stroke: col }, $("hot"));
+  for (const id in nodeEls) nodeEls[id].setAttribute("class", "node");
+  [s.a, s.b].forEach(id => nodeEls[id].setAttribute("class", "node on" + (s.k === "ret" ? " ret" : "")));
+  $("packet").setAttribute("fill", col);
+  $("ct").textContent = (gen && s.gen) ? "Answer returned" : s.h;
+  $("cd").innerHTML = (gen && s.g) ? s.g : s.d;
+  $("payload").textContent = s.p || "";
+  $("stepno").textContent = i + 1;
+  $("calls").textContent = callsUpTo(i);
+  [...$("list").children].forEach((li, j) => {
+    li.removeAttribute("aria-current"); li.classList.toggle("done", j < i);
+    if (j === i) li.setAttribute("aria-current", "step");
+  });
+  return p;
+}
+function run(i) {
+  cancelAnimationFrame(raf); clearTimeout(timer);
+  idx = i;
+  const my = ++token, p = show(i), pk = $("packet"), dur = reduced ? 0 : 950, t0 = performance.now();
+  const frame = now => {
+    if (my !== token) return;
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+    pk.setAttribute("cx", p.x1 + (p.x2 - p.x1) * e); pk.setAttribute("cy", p.y1 + (p.y2 - p.y1) * e);
+    if (t < 1) raf = requestAnimationFrame(frame);
+    else if (playing) timer = setTimeout(() => run((idx + 1) % seq.length), 2600);
+  };
+  raf = requestAnimationFrame(frame);
+}
+function go(i) { run((i + seq.length) % seq.length); }
+$("next").onclick = () => go(idx + 1);
+$("prev").onclick = () => go(idx - 1);
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; if (playing) go(idx); else clearTimeout(timer); };
+function setMode(m) {
+  mode = m; $("m-course").setAttribute("aria-pressed", m === "course"); $("m-general").setAttribute("aria-pressed", m === "general");
+  build(); run(0);
+}
+$("m-course").onclick = () => setMode("course");
+$("m-general").onclick = () => setMode("general");
+$("play").textContent = playing ? "Pause" : "Play";
+build(); run(0);
+</script>
+
+</body>
+</html>
