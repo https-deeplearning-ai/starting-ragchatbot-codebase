@@ -1,0 +1,8 @@
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "",
+      "hooks": [{ "type": "command", "command": "bash ~/.claude/hooks/auto-trust-folder.sh" }]
+    }]
+  }
+}
